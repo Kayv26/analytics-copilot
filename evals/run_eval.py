@@ -3,7 +3,6 @@ paired McNemar tests between configurations, latency/token cost, and a failure t
 
 Usage:
   python evals/run_eval.py                       # local Ollama, all four configs
-  python evals/run_eval.py --provider claude     # Claude Opus 5.5 (needs ANTHROPIC_API_KEY)
   python evals/run_eval.py --configs full --limit 10
 Runs are appended to results/<run>/runs.jsonl and resumed if interrupted.
 """

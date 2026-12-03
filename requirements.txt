@@ -8,5 +8,3 @@ pandas>=2.2
 mcp>=2.0          # MCP Python SDK v2 (MCPServer)
 streamlit>=1.40   # demo app only
 pytest>=8
-# optional, only for the Claude backend:
-# anthropic

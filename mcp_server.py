@@ -1,5 +1,5 @@
 """MCP server: exposes the warehouse and the copilot as tools to any MCP client
-(Claude Desktop, Claude Code, IDE agents).
+(desktop chat apps, IDE agents).
 
 Run:  python mcp_server.py           (stdio transport)
 """

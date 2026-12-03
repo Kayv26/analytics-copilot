@@ -4,8 +4,8 @@ Ask a business question in plain English. The agent writes DuckDB SQL against th
 [Olist warehouse](https://github.com/Kayv26/olist-analytics) (99K orders, 7 tables), checks
 that the query is read-only, runs it, repairs its own errors and explains the result.
 It runs **fully locally and for free** on a 7B open model (Qwen2.5-Coder via Ollama, 8 GB GPU),
-with an optional Claude backend. The same tools are exposed as an **MCP server**,
-so Claude Desktop, Claude Code or any MCP client can query the warehouse safely.
+and the same tools are exposed as an **MCP server**, so any MCP-compatible assistant or IDE
+agent can query the warehouse safely.
 
 The point of the project is the evaluation as much as the agent. Every component is a switch,
 and each one is measured on a hand-built benchmark with a held-out set, confidence intervals
@@ -65,7 +65,7 @@ flowchart LR
 | Safety guard | `copilot/guard.py` | Parses the SQL into an AST with `sqlglot`. It allows exactly one statement, only SELECT / set operations, and only the 7 allow-listed tables. It blocks file and network functions (`read_csv`, `read_parquet`, `glob`, …) and schema-qualified names. CTE names are resolved, so `WITH x AS (...) SELECT * FROM x` passes. |
 | Executor | `copilot/executor.py` | The DuckDB connection is opened `read_only` with `enable_external_access = false`, a 20 s timeout (interrupt) and a 10K-row cap. This is defence in depth: even a query that got past the guard could not write anything or read files. |
 | Self-repair | `copilot/agent.py` | Guard rejections and database errors go back to the model verbatim, with up to 2 retries. |
-| Model backends | `copilot/llm.py` | Ollama (default, free, local) or Claude via the Anthropic SDK. Both run at temperature 0 with a fixed seed so benchmark runs are reproducible. |
+| Model backends | `copilot/llm.py` | Ollama (free, local). Runs at temperature 0 with a fixed seed so benchmark runs are reproducible; the provider interface makes adding a hosted model a one-class change. |
 
 ## Using it
 
@@ -81,7 +81,7 @@ trace if any, the result table and an automatic chart.
 | `run_sql` | Run one read-only SELECT through the same guard and read-only executor. Rejections come back as a clear tool error the calling agent can act on. |
 | `ask` | The full agent: question → SQL → result → explanation |
 
-Claude Desktop config (`claude_desktop_config.json`):
+MCP client config (the standard `mcpServers` block):
 
 ```json
 {
@@ -163,13 +163,12 @@ python evals/run_eval.py --provider ollama --questions heldout.yaml --tag heldou
 streamlit run app.py
 ```
 
-Set `OLIST_DB` if the warehouse isn't in a sibling `olist-analytics/` folder. For Claude, set
-`ANTHROPIC_API_KEY`, `pip install anthropic`, and use `--provider claude`.
+Set `OLIST_DB` if the warehouse isn't in a sibling `olist-analytics/` folder. 
 
 ## Limitations
 
-- **One model.** All numbers are for Qwen2.5-Coder 7B at temperature 0. A frontier model would
-  score higher; the Claude backend is wired in but was not benchmarked (it costs money).
+- **One model.** All numbers are for Qwen2.5-Coder 7B at temperature 0. A larger hosted model would
+  likely score higher, but I kept the project free to run.
 - **Small held-out set.** With 24 questions the 95% CIs are about ±17 points, wide enough that
   stage-by-stage differences on held-out are not significant.
 - **The benchmark was written by one person** who also built the agent. The held-out set and

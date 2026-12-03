@@ -1,7 +1,6 @@
 """LLM providers behind one tiny interface.
 
 - OllamaProvider: free, local, open-weight model (default: qwen2.5-coder:7b) via the Ollama HTTP API.
-- ClaudeProvider: Claude Opus 5.5 through the official Anthropic SDK; used only when ANTHROPIC_API_KEY is set.
 - ScriptedProvider: deterministic canned replies, for unit tests.
 """
 from __future__ import annotations
@@ -59,39 +58,6 @@ class OllamaProvider(Provider):
         )
 
 
-class ClaudeProvider(Provider):
-    """Claude via the official Anthropic SDK. Thinking stays adaptive (always on for Opus 5.5);
-    effort is set explicitly. Server-side refusal fallback is enabled so a declined request is
-    retried on the fallback model inside the same call."""
-
-    name = "claude"
-
-    def __init__(self, model: str = "claude-opus-5-5", effort: str = "medium"):
-        if not os.environ.get("ANTHROPIC_API_KEY"):
-            raise RuntimeError("Set ANTHROPIC_API_KEY to use the Claude provider.")
-        import anthropic  # imported lazily so the local-only setup doesn't need the package
-
-        self.client = anthropic.Anthropic()
-        self.model, self.effort = model, effort
-
-    def complete(self, system, messages, max_tokens=16000):
-        start = time.perf_counter()
-        resp = self.client.beta.messages.create(
-            model=self.model,
-            max_tokens=max_tokens,
-            system=system,
-            messages=messages,
-            output_config={"effort": self.effort},
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
-        )
-        if resp.stop_reason == "refusal":
-            raise RuntimeError(f"model refused: {getattr(resp.stop_details, 'category', None)}")
-        text = "".join(b.text for b in resp.content if b.type == "text")
-        return LLMReply(text, resp.usage.input_tokens, resp.usage.output_tokens,
-                        time.perf_counter() - start, resp.model)
-
-
 @dataclass
 class ScriptedProvider(Provider):
     """Returns queued replies in order (for tests); records every prompt it was sent."""
@@ -107,8 +73,6 @@ class ScriptedProvider(Provider):
 
 def make_provider(name: str | None = None, **kw) -> Provider:
     name = (name or os.environ.get("COPILOT_PROVIDER") or "ollama").lower()
-    if name == "claude":
-        return ClaudeProvider(**kw)
     if name == "ollama":
         return OllamaProvider(**kw)
     raise ValueError(f"unknown provider {name!r}")

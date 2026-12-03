@@ -27,8 +27,8 @@ st.caption("Ask a business question about the Olist e-commerce warehouse (99K or
            "The agent writes SQL, checks it is read-only, runs it, repairs its own errors and explains the result.")
 
 with st.sidebar:
-    provider_name = st.selectbox("Model", ["ollama", "claude"],
-                                 help="ollama = free local Qwen2.5-Coder 7B; claude = Claude Opus 5.5 (needs ANTHROPIC_API_KEY)")
+    provider_name = "ollama"
+    st.caption("Model: Qwen2.5-Coder 7B, running locally via Ollama")
     st.markdown("**Try:**")
     examples = [
         "Which 5 states have the highest GMV?",
