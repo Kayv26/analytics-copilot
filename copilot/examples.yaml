@@ -1,0 +1,128 @@
+# Worked examples for dynamic few-shot retrieval.
+# DISJOINT from evals/questions.yaml (a unit test enforces it): they teach conventions, not answers.
+- question: How many valid orders were placed in 2017?
+  sql: |
+    SELECT COUNT(*) AS valid_orders
+    FROM fct_orders
+    WHERE is_valid_purchase AND EXTRACT(year FROM purchase_date) = 2017
+- question: What are the top 5 customer states by number of distinct customers?
+  sql: |
+    SELECT customer_state, COUNT(DISTINCT customer_unique_id) AS customers
+    FROM fct_orders
+    WHERE is_valid_purchase
+    GROUP BY customer_state
+    ORDER BY customers DESC
+    LIMIT 5
+- question: What is the average review score for each main payment type on valid orders?
+  sql: |
+    SELECT main_payment_type, AVG(review_score) AS avg_review_score
+    FROM fct_orders
+    WHERE is_valid_purchase AND review_score IS NOT NULL
+    GROUP BY main_payment_type
+- question: How many distinct customers bought each month in 2018?
+  sql: |
+    SELECT purchase_month, COUNT(DISTINCT customer_unique_id) AS customers
+    FROM fct_orders
+    WHERE is_valid_purchase AND EXTRACT(year FROM purchase_date) = 2018
+    GROUP BY purchase_month
+    ORDER BY purchase_month
+- question: Which 10 product categories sold the most items?
+  sql: |
+    SELECT p.category, COUNT(*) AS items_sold
+    FROM order_items oi
+    JOIN fct_orders o ON o.order_id = oi.order_id
+    JOIN stg_products p ON p.product_id = oi.product_id
+    WHERE o.is_valid_purchase
+    GROUP BY p.category
+    ORDER BY items_sold DESC
+    LIMIT 10
+- question: What is the average freight per item by seller state?
+  sql: |
+    SELECT s.seller_state, AVG(oi.freight_value) AS avg_freight
+    FROM order_items oi
+    JOIN sellers s ON s.seller_id = oi.seller_id
+    GROUP BY s.seller_state
+- question: What was the on-time delivery rate each month of 2018?
+  sql: |
+    SELECT purchase_month,
+           AVG(CASE WHEN is_on_time THEN 1.0 ELSE 0.0 END) AS on_time_rate
+    FROM fct_orders
+    WHERE is_delivered AND EXTRACT(year FROM purchase_date) = 2018
+    GROUP BY purchase_month
+    ORDER BY purchase_month
+- question: What share of valid orders used boleto as the main payment type?
+  sql: |
+    SELECT AVG(CASE WHEN main_payment_type = 'boleto' THEN 1.0 ELSE 0.0 END) AS boleto_share
+    FROM fct_orders
+    WHERE is_valid_purchase
+- question: How many customers placed more than 3 valid orders?
+  sql: |
+    SELECT COUNT(*) AS customers
+    FROM (
+      SELECT customer_unique_id
+      FROM fct_orders
+      WHERE is_valid_purchase
+      GROUP BY customer_unique_id
+      HAVING COUNT(*) > 3
+    ) t
+- question: Show cumulative valid-order count by month for 2018.
+  sql: |
+    WITH m AS (
+      SELECT purchase_month, COUNT(*) AS orders
+      FROM fct_orders
+      WHERE is_valid_purchase AND EXTRACT(year FROM purchase_date) = 2018
+      GROUP BY purchase_month
+    )
+    SELECT purchase_month, orders,
+           SUM(orders) OVER (ORDER BY purchase_month) AS cumulative_orders
+    FROM m
+    ORDER BY purchase_month
+- question: For each customer state, which city has the most valid orders?
+  sql: |
+    WITH c AS (
+      SELECT customer_state, customer_city, COUNT(*) AS orders,
+             ROW_NUMBER() OVER (PARTITION BY customer_state ORDER BY COUNT(*) DESC, customer_city) AS rn
+      FROM fct_orders
+      WHERE is_valid_purchase
+      GROUP BY customer_state, customer_city
+    )
+    SELECT customer_state, customer_city, orders
+    FROM c
+    WHERE rn = 1
+- question: What was the month-over-month change in GMV during 2017?
+  sql: |
+    WITH m AS (
+      SELECT purchase_month, SUM(gmv) AS gmv
+      FROM fct_orders
+      WHERE is_valid_purchase
+      GROUP BY purchase_month
+    )
+    SELECT purchase_month, gmv,
+           gmv / LAG(gmv) OVER (ORDER BY purchase_month) - 1 AS mom_change
+    FROM m
+    WHERE EXTRACT(year FROM purchase_month) = 2017
+    ORDER BY purchase_month
+- question: What is the average number of instalments for credit-card payments?
+  sql: |
+    SELECT AVG(payment_installments) AS avg_installments
+    FROM payments
+    WHERE payment_type = 'credit_card'
+- question: What is the review score distribution for orders delivered late?
+  sql: |
+    SELECT review_score, COUNT(*) AS orders
+    FROM fct_orders
+    WHERE is_delivered AND NOT is_on_time AND review_score IS NOT NULL
+    GROUP BY review_score
+    ORDER BY review_score
+- question: What fraction of eligible customers came back within 180 days, by first payment type?
+  sql: |
+    SELECT first_payment_type,
+           AVG(CASE WHEN repeat_180d THEN 1.0 ELSE 0.0 END) AS repeat_rate_180d
+    FROM int_customer_first_order
+    WHERE eligible_180d
+    GROUP BY first_payment_type
+- question: How many hours on average pass between purchase and handing the order to the carrier?
+  sql: |
+    SELECT AVG(date_diff('second', purchased_at, shipped_at)) / 3600.0 AS avg_hours_to_ship
+    FROM fct_orders
+    WHERE is_valid_purchase AND shipped_at IS NOT NULL

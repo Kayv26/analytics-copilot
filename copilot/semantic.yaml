@@ -1,0 +1,122 @@
+# Semantic layer: what the agent knows about the Olist warehouse beyond raw column names.
+# The ablation study switches this file's descriptions and rules on and off.
+
+warehouse: Olist Brazilian e-commerce marketplace, orders placed between 2016-09 and 2018-10. Currency is Brazilian real (BRL).
+
+business_rules:
+  - "A 'valid order' is fct_orders.is_valid_purchase = TRUE (excludes cancelled/unavailable orders). Use it whenever a question says orders, sales, revenue, GMV or customers unless it explicitly asks about cancelled or all orders."
+  - "GMV (gross merchandise value) = product revenue + freight. Use fct_orders.gmv at order level, or order_items.price + order_items.freight_value at item level."
+  - "Product revenue excludes freight: fct_orders.product_revenue or SUM(order_items.price)."
+  - "AOV (average order value) = AVG(fct_orders.gmv) over valid orders."
+  - "On-time rate = AVG(CASE WHEN is_on_time THEN 1.0 ELSE 0.0 END) over delivered orders (is_delivered = TRUE). Express rates as fractions between 0 and 1."
+  - "Delivery time in days is fct_orders.delivery_days (delivered orders only)."
+  - "A customer is identified by customer_unique_id, never customer_id (customer_id is per-order)."
+  - "Product categories in English are in stg_products.category."
+  - "Months: use fct_orders.purchase_month (a DATE on the 1st of the month). Years: EXTRACT(year FROM purchase_date)."
+  - "Brazilian states are two-letter codes, e.g. SP = São Paulo, RJ = Rio de Janeiro, MG = Minas Gerais."
+
+tables:
+  fct_orders:
+    grain: one row per order (main fact table)
+    description: Order header with customer, status, timestamps, monetary totals, delivery performance and review score.
+    columns:
+      order_id: order key
+      customer_unique_id: the real customer (use this for counting customers)
+      customer_id: per-order customer key (do not use to count customers)
+      customer_state: customer's two-letter state code
+      customer_city: customer's city (lowercase)
+      order_status: delivered, shipped, canceled, unavailable, invoiced, processing, created, approved
+      purchased_at: purchase timestamp
+      purchase_date: purchase date
+      purchase_month: first day of the purchase month
+      approved_at: payment approval timestamp
+      shipped_at: handed to carrier timestamp
+      delivered_at: delivered to customer timestamp
+      estimated_delivery_date: promised delivery date
+      n_items: number of items in the order
+      product_revenue: sum of item prices (BRL)
+      freight: sum of freight (BRL)
+      gmv: product_revenue + freight (BRL)
+      amount_paid: total payment value (BRL)
+      main_payment_type: credit_card, boleto, voucher, debit_card
+      review_score: 1-5 review score (NULL if no review)
+      is_valid_purchase: TRUE unless cancelled/unavailable
+      is_delivered: TRUE if delivered to customer
+      in_window: TRUE if purchase falls inside the analysis window
+      delivery_days: days from purchase to delivery
+      days_vs_estimate: delivered date minus estimated date (negative = early)
+      is_on_time: TRUE if delivered on or before the estimate
+  order_items:
+    grain: one row per item in an order
+    description: Line items with product, seller, price and freight.
+    columns:
+      order_id: joins to fct_orders.order_id
+      order_item_id: line number within the order
+      product_id: joins to stg_products.product_id
+      seller_id: joins to sellers.seller_id
+      shipping_limit_date: seller shipping deadline
+      price: item price (BRL)
+      freight_value: item freight (BRL)
+  stg_products:
+    grain: one row per product
+    description: Product catalogue with English category name.
+    columns:
+      product_id: product key
+      category: English product category (e.g. health_beauty, bed_bath_table)
+      product_weight_g: weight in grams
+      product_photos_qty: number of listing photos
+  sellers:
+    grain: one row per seller
+    description: Marketplace sellers and their location.
+    columns:
+      seller_id: seller key
+      seller_zip_code_prefix: zip prefix
+      seller_city: city
+      seller_state: two-letter state code
+  payments:
+    grain: one row per payment instalment record
+    description: Payment records; an order can have several (e.g. voucher + card).
+    columns:
+      order_id: joins to fct_orders.order_id
+      payment_sequential: sequence number of the payment within the order
+      payment_type: credit_card, boleto, voucher, debit_card, not_defined
+      payment_installments: number of instalments
+      payment_value: amount (BRL)
+  reviews:
+    grain: one row per review
+    description: Customer reviews with free-text comments (Portuguese).
+    columns:
+      review_id: review key
+      order_id: joins to fct_orders.order_id
+      review_score: 1-5
+      review_comment_title: optional title
+      review_comment_message: optional comment text
+      review_creation_date: when the review survey was sent
+  int_customer_first_order:
+    grain: one row per customer (customer_unique_id)
+    description: Each customer's first order, repeat behaviour and lifetime totals.
+    columns:
+      customer_unique_id: customer key
+      first_order_id: id of the first order
+      first_purchased_at: first purchase timestamp
+      cohort_month: month of first purchase
+      customer_state: state
+      second_purchased_at: timestamp of the second order (NULL if none)
+      days_to_second: days between first and second order
+      n_orders: lifetime number of valid orders
+      total_gmv: lifetime GMV (BRL)
+      first_order_gmv: GMV of the first order
+      first_delivered: first order was delivered
+      first_on_time: first order arrived on time
+      first_review_score: review score of the first order
+      first_payment_type: main payment type of the first order
+      repeat_180d: customer placed another order within 180 days (only meaningful when eligible_180d)
+      eligible_180d: first order is at least 180 days before the data snapshot
+
+joins:
+  - fct_orders.order_id = order_items.order_id
+  - order_items.product_id = stg_products.product_id
+  - order_items.seller_id = sellers.seller_id
+  - fct_orders.order_id = payments.order_id
+  - fct_orders.order_id = reviews.order_id
+  - fct_orders.customer_unique_id = int_customer_first_order.customer_unique_id

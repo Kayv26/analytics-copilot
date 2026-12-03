@@ -1,0 +1,528 @@
+# Benchmark: business questions with hand-written gold SQL, verified by execution (see evals/check_gold.py).
+# tier: easy = one table, one aggregate; medium = joins / grouping / filters; hard = windows, CTEs, cohorts.
+# ordered: true when the question asks for an ordering, so row order is scored too.
+
+# ---------------- EASY ----------------
+- id: e01
+  tier: easy
+  question: How many valid orders are there in total?
+  sql: SELECT COUNT(*) FROM fct_orders WHERE is_valid_purchase
+- id: e02
+  tier: easy
+  question: How many unique customers have placed at least one valid order?
+  sql: SELECT COUNT(DISTINCT customer_unique_id) FROM fct_orders WHERE is_valid_purchase
+- id: e03
+  tier: easy
+  question: What is the total GMV of all valid orders?
+  sql: SELECT SUM(gmv) FROM fct_orders WHERE is_valid_purchase
+- id: e04
+  tier: easy
+  question: What is the average order value (AOV) of valid orders?
+  sql: SELECT AVG(gmv) FROM fct_orders WHERE is_valid_purchase
+- id: e05
+  tier: easy
+  question: How many orders have the status 'canceled'?
+  sql: SELECT COUNT(*) FROM fct_orders WHERE order_status = 'canceled'
+- id: e06
+  tier: easy
+  question: What is the overall on-time delivery rate for delivered orders, as a fraction?
+  sql: SELECT AVG(CASE WHEN is_on_time THEN 1.0 ELSE 0.0 END) FROM fct_orders WHERE is_delivered
+- id: e07
+  tier: easy
+  question: What is the median delivery time in days for delivered orders?
+  sql: SELECT MEDIAN(delivery_days) FROM fct_orders WHERE is_delivered
+- id: e08
+  tier: easy
+  question: What is the average review score across all orders that have a review?
+  sql: SELECT AVG(review_score) FROM fct_orders WHERE review_score IS NOT NULL
+- id: e09
+  tier: easy
+  question: How many sellers are on the marketplace?
+  sql: SELECT COUNT(*) FROM sellers
+- id: e10
+  tier: easy
+  question: How many products are in the catalogue?
+  sql: SELECT COUNT(*) FROM stg_products
+- id: e11
+  tier: easy
+  question: Which main payment type is used by the most valid orders? Return just the payment type.
+  sql: |
+    SELECT main_payment_type FROM fct_orders WHERE is_valid_purchase
+    GROUP BY main_payment_type ORDER BY COUNT(*) DESC LIMIT 1
+- id: e12
+  tier: easy
+  question: How many valid orders were placed in each year? Sort by year.
+  ordered: true
+  sql: |
+    SELECT EXTRACT(year FROM purchase_date) AS year, COUNT(*) AS orders
+    FROM fct_orders WHERE is_valid_purchase GROUP BY 1 ORDER BY 1
+- id: e13
+  tier: easy
+  question: What is the total freight charged on valid orders?
+  sql: SELECT SUM(freight) FROM fct_orders WHERE is_valid_purchase
+- id: e14
+  tier: easy
+  question: What is the largest number of items in a single order?
+  sql: SELECT MAX(n_items) FROM fct_orders
+- id: e15
+  tier: easy
+  question: How many reviews include a written comment message?
+  sql: SELECT COUNT(*) FROM reviews WHERE review_comment_message IS NOT NULL
+- id: e16
+  tier: easy
+  question: What share of valid orders were paid mainly by credit card, as a fraction?
+  sql: |
+    SELECT AVG(CASE WHEN main_payment_type = 'credit_card' THEN 1.0 ELSE 0.0 END)
+    FROM fct_orders WHERE is_valid_purchase
+- id: e17
+  tier: easy
+  question: How many distinct product categories are there?
+  sql: SELECT COUNT(DISTINCT category) FROM stg_products WHERE category IS NOT NULL
+- id: e18
+  tier: easy
+  question: What is the average item price across all order items?
+  sql: SELECT AVG(price) FROM order_items
+- id: e19
+  tier: easy
+  question: How many delivered orders arrived later than the estimated delivery date?
+  sql: SELECT COUNT(*) FROM fct_orders WHERE is_delivered AND NOT is_on_time
+- id: e20
+  tier: easy
+  question: Which customer state has the most unique customers with valid orders? Return just the state code.
+  sql: |
+    SELECT customer_state FROM fct_orders WHERE is_valid_purchase
+    GROUP BY customer_state ORDER BY COUNT(DISTINCT customer_unique_id) DESC LIMIT 1
+- id: e21
+  tier: easy
+  question: How many valid orders came from customers in São Paulo state (SP)?
+  sql: SELECT COUNT(*) FROM fct_orders WHERE is_valid_purchase AND customer_state = 'SP'
+- id: e22
+  tier: easy
+  question: What is the average number of payment instalments across all payment records?
+  sql: SELECT AVG(payment_installments) FROM payments
+- id: e23
+  tier: easy
+  question: How many reviews have a score of 1?
+  sql: SELECT COUNT(*) FROM reviews WHERE review_score = 1
+- id: e24
+  tier: easy
+  question: What was the total GMV of valid orders placed in November 2017?
+  sql: SELECT SUM(gmv) FROM fct_orders WHERE is_valid_purchase AND purchase_month = DATE '2017-11-01'
+- id: e25
+  tier: easy
+  question: What is the average weight in grams of products in the catalogue?
+  sql: SELECT AVG(product_weight_g) FROM stg_products
+
+# ---------------- MEDIUM ----------------
+- id: m01
+  tier: medium
+  question: What are the top 5 product categories by product revenue (sum of item prices) on valid orders? Sort from highest.
+  ordered: true
+  sql: |
+    SELECT p.category, SUM(oi.price) AS revenue
+    FROM order_items oi JOIN fct_orders o ON o.order_id = oi.order_id
+    JOIN stg_products p ON p.product_id = oi.product_id
+    WHERE o.is_valid_purchase GROUP BY p.category ORDER BY revenue DESC LIMIT 5
+- id: m02
+  tier: medium
+  question: What are the top 5 customer states by GMV of valid orders? Sort from highest.
+  ordered: true
+  sql: |
+    SELECT customer_state, SUM(gmv) AS gmv FROM fct_orders WHERE is_valid_purchase
+    GROUP BY customer_state ORDER BY gmv DESC LIMIT 5
+- id: m03
+  tier: medium
+  question: For customer states with at least 1000 delivered orders, what is the average delivery time in days? Sort from fastest to slowest.
+  ordered: true
+  sql: |
+    SELECT customer_state, AVG(delivery_days) AS avg_delivery_days FROM fct_orders
+    WHERE is_delivered GROUP BY customer_state HAVING COUNT(*) >= 1000 ORDER BY avg_delivery_days
+- id: m04
+  tier: medium
+  question: What is the average review score of delivered orders that arrived on time versus late?
+  sql: |
+    SELECT is_on_time, AVG(review_score) FROM fct_orders
+    WHERE is_delivered AND review_score IS NOT NULL GROUP BY is_on_time
+- id: m05
+  tier: medium
+  question: How many valid orders were placed in each month of 2017? Sort by month.
+  ordered: true
+  sql: |
+    SELECT purchase_month, COUNT(*) FROM fct_orders
+    WHERE is_valid_purchase AND EXTRACT(year FROM purchase_date) = 2017
+    GROUP BY purchase_month ORDER BY purchase_month
+- id: m06
+  tier: medium
+  question: Who are the top 10 sellers by product revenue (sum of item prices) on valid orders, with their state? Sort from highest.
+  ordered: true
+  sql: |
+    SELECT oi.seller_id, s.seller_state, SUM(oi.price) AS revenue
+    FROM order_items oi JOIN fct_orders o ON o.order_id = oi.order_id
+    JOIN sellers s ON s.seller_id = oi.seller_id
+    WHERE o.is_valid_purchase GROUP BY oi.seller_id, s.seller_state ORDER BY revenue DESC LIMIT 10
+- id: m07
+  tier: medium
+  question: Considering all order items regardless of order status, among product categories with at least 1000 order items, which 5 have the highest average freight per item? Sort from highest.
+  ordered: true
+  sql: |
+    SELECT p.category, AVG(oi.freight_value) AS avg_freight
+    FROM order_items oi JOIN stg_products p ON p.product_id = oi.product_id
+    GROUP BY p.category HAVING COUNT(*) >= 1000 ORDER BY avg_freight DESC LIMIT 5
+- id: m08
+  tier: medium
+  question: Among categories with at least 200 order items, which 5 have the highest average item price? Sort from highest.
+  ordered: true
+  sql: |
+    SELECT p.category, AVG(oi.price) AS avg_price
+    FROM order_items oi JOIN stg_products p ON p.product_id = oi.product_id
+    GROUP BY p.category HAVING COUNT(*) >= 200 ORDER BY avg_price DESC LIMIT 5
+- id: m09
+  tier: medium
+  question: Which 5 seller states have the most sellers? Sort from most.
+  ordered: true
+  sql: |
+    SELECT seller_state, COUNT(*) AS sellers FROM sellers
+    GROUP BY seller_state ORDER BY sellers DESC LIMIT 5
+- id: m10
+  tier: medium
+  question: What is the total GMV of valid orders for each main payment type? Sort from highest.
+  ordered: true
+  sql: |
+    SELECT main_payment_type, SUM(gmv) AS gmv FROM fct_orders WHERE is_valid_purchase
+    GROUP BY main_payment_type ORDER BY gmv DESC
+- id: m11
+  tier: medium
+  question: What is the average order value of valid orders for customers in each of the states SP, RJ and MG?
+  sql: |
+    SELECT customer_state, AVG(gmv) FROM fct_orders
+    WHERE is_valid_purchase AND customer_state IN ('SP','RJ','MG') GROUP BY customer_state
+- id: m12
+  tier: medium
+  question: How many orders contain items from more than one seller?
+  sql: |
+    SELECT COUNT(*) FROM (
+      SELECT order_id FROM order_items GROUP BY order_id HAVING COUNT(DISTINCT seller_id) > 1) t
+- id: m13
+  tier: medium
+  question: For each purchase year, what fraction of delivered orders arrived late? Sort by year.
+  ordered: true
+  sql: |
+    SELECT EXTRACT(year FROM purchase_date) AS year,
+           AVG(CASE WHEN NOT is_on_time THEN 1.0 ELSE 0.0 END) AS late_rate
+    FROM fct_orders WHERE is_delivered GROUP BY 1 ORDER BY 1
+- id: m14
+  tier: medium
+  question: How many items were sold in each of the categories health_beauty, watches_gifts and bed_bath_table on valid orders?
+  sql: |
+    SELECT p.category, COUNT(*) FROM order_items oi
+    JOIN fct_orders o ON o.order_id = oi.order_id
+    JOIN stg_products p ON p.product_id = oi.product_id
+    WHERE o.is_valid_purchase AND p.category IN ('health_beauty','watches_gifts','bed_bath_table')
+    GROUP BY p.category
+- id: m15
+  tier: medium
+  question: Which seller state shipped the most order items? Return just the state code.
+  sql: |
+    SELECT s.seller_state FROM order_items oi JOIN sellers s ON s.seller_id = oi.seller_id
+    GROUP BY s.seller_state ORDER BY COUNT(*) DESC LIMIT 1
+- id: m16
+  tier: medium
+  question: What is the average review score for orders with exactly one item compared with orders with more than one item?
+  sql: |
+    SELECT CASE WHEN n_items = 1 THEN 'single' ELSE 'multi' END AS basket, AVG(review_score)
+    FROM fct_orders WHERE review_score IS NOT NULL AND n_items >= 1 GROUP BY 1
+- id: m17
+  tier: medium
+  question: What was the monthly GMV of valid orders from January to August 2018? Sort by month.
+  ordered: true
+  sql: |
+    SELECT purchase_month, SUM(gmv) FROM fct_orders
+    WHERE is_valid_purchase AND purchase_month BETWEEN DATE '2018-01-01' AND DATE '2018-08-01'
+    GROUP BY purchase_month ORDER BY purchase_month
+- id: m18
+  tier: medium
+  question: How many customers placed more than one valid order?
+  sql: |
+    SELECT COUNT(*) FROM (
+      SELECT customer_unique_id FROM fct_orders WHERE is_valid_purchase
+      GROUP BY customer_unique_id HAVING COUNT(*) > 1) t
+- id: m19
+  tier: medium
+  question: Which 5 customer cities have the most valid orders? Sort from most.
+  ordered: true
+  sql: |
+    SELECT customer_city, COUNT(*) AS orders FROM fct_orders WHERE is_valid_purchase
+    GROUP BY customer_city ORDER BY orders DESC LIMIT 5
+- id: m20
+  tier: medium
+  question: On average, how many hours pass between purchase and payment approval for valid orders?
+  sql: |
+    SELECT AVG(date_diff('second', purchased_at, approved_at)) / 3600.0
+    FROM fct_orders WHERE is_valid_purchase AND approved_at IS NOT NULL
+- id: m21
+  tier: medium
+  question: For each payment type in the payments table, how many payment records are there and what is their total value? Sort by total value, highest first.
+  ordered: true
+  sql: |
+    SELECT payment_type, COUNT(*) AS records, SUM(payment_value) AS total_value
+    FROM payments GROUP BY payment_type ORDER BY total_value DESC
+- id: m22
+  tier: medium
+  question: Which product category sold the most items on valid orders placed in November 2017? Return just the category.
+  sql: |
+    SELECT p.category FROM order_items oi
+    JOIN fct_orders o ON o.order_id = oi.order_id
+    JOIN stg_products p ON p.product_id = oi.product_id
+    WHERE o.is_valid_purchase AND o.purchase_month = DATE '2017-11-01'
+    GROUP BY p.category ORDER BY COUNT(*) DESC LIMIT 1
+- id: m23
+  tier: medium
+  question: What is the average delivery time in days for delivered orders paid mainly by boleto versus by credit card?
+  sql: |
+    SELECT main_payment_type, AVG(delivery_days) FROM fct_orders
+    WHERE is_delivered AND main_payment_type IN ('boleto','credit_card') GROUP BY main_payment_type
+- id: m24
+  tier: medium
+  question: How many distinct orders used at least one voucher payment?
+  sql: SELECT COUNT(DISTINCT order_id) FROM payments WHERE payment_type = 'voucher'
+- id: m25
+  tier: medium
+  question: Among customer states with at least 2000 delivered orders, which 3 have the highest on-time rate? Sort from highest.
+  ordered: true
+  sql: |
+    SELECT customer_state, AVG(CASE WHEN is_on_time THEN 1.0 ELSE 0.0 END) AS on_time_rate
+    FROM fct_orders WHERE is_delivered GROUP BY customer_state HAVING COUNT(*) >= 2000
+    ORDER BY on_time_rate DESC LIMIT 3
+- id: m26
+  tier: medium
+  question: How many reviews are there for each review score? Sort by score.
+  ordered: true
+  sql: SELECT review_score, COUNT(*) FROM reviews GROUP BY review_score ORDER BY review_score
+- id: m27
+  tier: medium
+  question: What is the average number of items per valid order for each main payment type?
+  sql: |
+    SELECT main_payment_type, AVG(n_items) FROM fct_orders
+    WHERE is_valid_purchase GROUP BY main_payment_type
+- id: m28
+  tier: medium
+  question: What is the total product revenue (sum of item prices) sold by sellers located in each of SP, PR and MG?
+  sql: |
+    SELECT s.seller_state, SUM(oi.price) FROM order_items oi
+    JOIN sellers s ON s.seller_id = oi.seller_id
+    WHERE s.seller_state IN ('SP','PR','MG') GROUP BY s.seller_state
+- id: m29
+  tier: medium
+  question: How many valid orders were bought by customers whose first order was in 2017?
+  sql: |
+    SELECT COUNT(*) FROM fct_orders o
+    JOIN int_customer_first_order c ON c.customer_unique_id = o.customer_unique_id
+    WHERE o.is_valid_purchase AND EXTRACT(year FROM c.cohort_month) = 2017
+- id: m30
+  tier: medium
+  question: What is the average product weight in grams of items sold on valid orders, by the 3 categories bed_bath_table, furniture_decor and sports_leisure?
+  sql: |
+    SELECT p.category, AVG(p.product_weight_g) FROM order_items oi
+    JOIN fct_orders o ON o.order_id = oi.order_id
+    JOIN stg_products p ON p.product_id = oi.product_id
+    WHERE o.is_valid_purchase AND p.category IN ('bed_bath_table','furniture_decor','sports_leisure')
+    GROUP BY p.category
+
+# ---------------- HARD ----------------
+- id: h01
+  tier: hard
+  question: For each month from January to August 2018, show the number of valid orders and the month-over-month change as a fraction (orders / previous month's orders - 1). Sort by month.
+  ordered: true
+  sql: |
+    WITH m AS (
+      SELECT purchase_month, COUNT(*) AS orders FROM fct_orders WHERE is_valid_purchase GROUP BY 1)
+    SELECT purchase_month, orders, orders * 1.0 / LAG(orders) OVER (ORDER BY purchase_month) - 1 AS mom
+    FROM m QUALIFY purchase_month BETWEEN DATE '2018-01-01' AND DATE '2018-08-01'
+    ORDER BY purchase_month
+- id: h02
+  tier: hard
+  question: Show the cumulative GMV of valid orders by month during 2017 (running total within 2017). Sort by month.
+  ordered: true
+  sql: |
+    WITH m AS (
+      SELECT purchase_month, SUM(gmv) AS gmv FROM fct_orders
+      WHERE is_valid_purchase AND EXTRACT(year FROM purchase_date) = 2017 GROUP BY 1)
+    SELECT purchase_month, SUM(gmv) OVER (ORDER BY purchase_month) AS cumulative_gmv
+    FROM m ORDER BY purchase_month
+- id: h03
+  tier: hard
+  question: For each seller state, which seller has the highest product revenue (sum of item prices)? Return the state and seller id.
+  sql: |
+    WITH r AS (
+      SELECT s.seller_state, oi.seller_id, SUM(oi.price) AS revenue,
+             ROW_NUMBER() OVER (PARTITION BY s.seller_state ORDER BY SUM(oi.price) DESC) AS rn
+      FROM order_items oi JOIN sellers s ON s.seller_id = oi.seller_id
+      GROUP BY s.seller_state, oi.seller_id)
+    SELECT seller_state, seller_id FROM r WHERE rn = 1
+- id: h04
+  tier: hard
+  question: What fraction of customers with at least one valid order placed two or more valid orders?
+  sql: |
+    WITH c AS (
+      SELECT customer_unique_id, COUNT(*) AS n FROM fct_orders WHERE is_valid_purchase GROUP BY 1)
+    SELECT AVG(CASE WHEN n >= 2 THEN 1.0 ELSE 0.0 END) FROM c
+- id: h05
+  tier: hard
+  question: For customers who made a second purchase, what is the average number of days between their first and second order?
+  sql: SELECT AVG(days_to_second) FROM int_customer_first_order WHERE days_to_second IS NOT NULL
+- id: h06
+  tier: hard
+  question: Among customers eligible for a 180-day follow-up window, what fraction placed another order within 180 days?
+  sql: |
+    SELECT AVG(CASE WHEN repeat_180d THEN 1.0 ELSE 0.0 END)
+    FROM int_customer_first_order WHERE eligible_180d
+- id: h07
+  tier: hard
+  question: Among 180-day-eligible customers whose first order was delivered, compare the 180-day repeat rate for customers whose first order arrived on time versus late.
+  sql: |
+    SELECT first_on_time, AVG(CASE WHEN repeat_180d THEN 1.0 ELSE 0.0 END)
+    FROM int_customer_first_order WHERE eligible_180d AND first_delivered GROUP BY first_on_time
+- id: h08
+  tier: hard
+  question: How many new customers (first valid order) were acquired in each month of 2017? Sort by month.
+  ordered: true
+  sql: |
+    SELECT cohort_month, COUNT(*) FROM int_customer_first_order
+    WHERE EXTRACT(year FROM cohort_month) = 2017 GROUP BY cohort_month ORDER BY cohort_month
+- id: h09
+  tier: hard
+  question: Considering order items in delivered orders, which 3 product categories with at least 1000 such items have the highest share of items that arrived late? Sort from highest.
+  ordered: true
+  sql: |
+    SELECT p.category, AVG(CASE WHEN NOT o.is_on_time THEN 1.0 ELSE 0.0 END) AS late_share
+    FROM order_items oi JOIN fct_orders o ON o.order_id = oi.order_id
+    JOIN stg_products p ON p.product_id = oi.product_id
+    WHERE o.is_delivered GROUP BY p.category HAVING COUNT(*) >= 1000
+    ORDER BY late_share DESC LIMIT 3
+- id: h10
+  tier: hard
+  question: For each month of 2017, which customer state had the highest GMV of valid orders? Sort by month.
+  ordered: true
+  sql: |
+    WITH s AS (
+      SELECT purchase_month, customer_state, SUM(gmv) AS gmv,
+             ROW_NUMBER() OVER (PARTITION BY purchase_month ORDER BY SUM(gmv) DESC) AS rn
+      FROM fct_orders WHERE is_valid_purchase AND EXTRACT(year FROM purchase_date) = 2017
+      GROUP BY 1, 2)
+    SELECT purchase_month, customer_state FROM s WHERE rn = 1 ORDER BY purchase_month
+- id: h11
+  tier: hard
+  question: Who are the top 5 customers by lifetime GMV of valid orders? Return customer_unique_id and GMV, sorted from highest.
+  ordered: true
+  sql: |
+    SELECT customer_unique_id, SUM(gmv) AS gmv FROM fct_orders WHERE is_valid_purchase
+    GROUP BY customer_unique_id ORDER BY gmv DESC LIMIT 5
+- id: h12
+  tier: hard
+  question: What fraction of total valid-order GMV comes from customers who placed more than one valid order?
+  sql: |
+    WITH c AS (
+      SELECT customer_unique_id, COUNT(*) AS n, SUM(gmv) AS gmv
+      FROM fct_orders WHERE is_valid_purchase GROUP BY 1)
+    SELECT SUM(CASE WHEN n > 1 THEN gmv ELSE 0 END) / SUM(gmv) FROM c
+- id: h13
+  tier: hard
+  question: On which day of the week (DuckDB dayofweek number, 0 = Sunday) are the most valid orders placed? Return just the number.
+  sql: |
+    SELECT dayofweek(purchased_at) FROM fct_orders WHERE is_valid_purchase
+    GROUP BY 1 ORDER BY COUNT(*) DESC LIMIT 1
+- id: h14
+  tier: hard
+  question: In which hour of the day (0-23) are the most valid orders placed? Return just the hour.
+  sql: |
+    SELECT EXTRACT(hour FROM purchased_at) FROM fct_orders WHERE is_valid_purchase
+    GROUP BY 1 ORDER BY COUNT(*) DESC LIMIT 1
+- id: h15
+  tier: hard
+  question: For each month from January to August 2018, show the average order value of valid orders and its 3-month moving average (current and two previous months, including late 2017 months where needed). Sort by month.
+  ordered: true
+  sql: |
+    WITH m AS (
+      SELECT purchase_month, AVG(gmv) AS aov FROM fct_orders WHERE is_valid_purchase GROUP BY 1)
+    SELECT purchase_month, aov,
+           AVG(aov) OVER (ORDER BY purchase_month ROWS BETWEEN 2 PRECEDING AND CURRENT ROW) AS aov_3m
+    FROM m QUALIFY purchase_month BETWEEN DATE '2018-01-01' AND DATE '2018-08-01'
+    ORDER BY purchase_month
+- id: h16
+  tier: hard
+  question: How many sellers have sold products in at least 10 distinct product categories?
+  sql: |
+    SELECT COUNT(*) FROM (
+      SELECT oi.seller_id FROM order_items oi JOIN stg_products p ON p.product_id = oi.product_id
+      GROUP BY oi.seller_id HAVING COUNT(DISTINCT p.category) >= 10) t
+- id: h17
+  tier: hard
+  question: What was the median delivery time in days of delivered orders for each purchase month from January to June 2018? Sort by month.
+  ordered: true
+  sql: |
+    SELECT purchase_month, MEDIAN(delivery_days) FROM fct_orders
+    WHERE is_delivered AND purchase_month BETWEEN DATE '2018-01-01' AND DATE '2018-06-01'
+    GROUP BY 1 ORDER BY 1
+- id: h18
+  tier: hard
+  question: For delivered orders with a review, what is the average delivery time in days for each review score? Sort by score.
+  ordered: true
+  sql: |
+    SELECT review_score, AVG(delivery_days) FROM fct_orders
+    WHERE is_delivered AND review_score IS NOT NULL GROUP BY 1 ORDER BY 1
+- id: h19
+  tier: hard
+  question: Among delivered orders with a 1-star review, what fraction arrived late?
+  sql: |
+    SELECT AVG(CASE WHEN NOT is_on_time THEN 1.0 ELSE 0.0 END) FROM fct_orders
+    WHERE is_delivered AND review_score = 1
+- id: h20
+  tier: hard
+  question: Comparing January-August 2018 with January-August 2017, which 5 product categories grew the most in product revenue (sum of item prices on valid orders), in absolute BRL? Sort from largest growth.
+  ordered: true
+  sql: |
+    WITH r AS (
+      SELECT p.category,
+             SUM(CASE WHEN o.purchase_month BETWEEN DATE '2018-01-01' AND DATE '2018-08-01' THEN oi.price ELSE 0 END) AS r2018,
+             SUM(CASE WHEN o.purchase_month BETWEEN DATE '2017-01-01' AND DATE '2017-08-01' THEN oi.price ELSE 0 END) AS r2017
+      FROM order_items oi JOIN fct_orders o ON o.order_id = oi.order_id
+      JOIN stg_products p ON p.product_id = oi.product_id
+      WHERE o.is_valid_purchase GROUP BY p.category)
+    SELECT category, r2018 - r2017 AS growth FROM r ORDER BY growth DESC LIMIT 5
+- id: h21
+  tier: hard
+  question: How many 180-day-eligible customers gave their first order a 5-star review and then ordered again within 180 days?
+  sql: |
+    SELECT COUNT(*) FROM int_customer_first_order
+    WHERE eligible_180d AND first_review_score = 5 AND repeat_180d
+- id: h22
+  tier: hard
+  question: For the seller states SP, RJ and MG, which seller has the highest product revenue (sum of item prices) in each? Return state and seller id.
+  sql: |
+    WITH r AS (
+      SELECT s.seller_state, oi.seller_id,
+             ROW_NUMBER() OVER (PARTITION BY s.seller_state ORDER BY SUM(oi.price) DESC) AS rn
+      FROM order_items oi JOIN sellers s ON s.seller_id = oi.seller_id
+      WHERE s.seller_state IN ('SP','RJ','MG') GROUP BY 1, 2)
+    SELECT seller_state, seller_id FROM r WHERE rn = 1
+- id: h23
+  tier: hard
+  question: Among orders in the payments table, what fraction have more than one payment record?
+  sql: |
+    WITH p AS (SELECT order_id, COUNT(*) AS n FROM payments GROUP BY order_id)
+    SELECT AVG(CASE WHEN n > 1 THEN 1.0 ELSE 0.0 END) FROM p
+- id: h24
+  tier: hard
+  question: What is the smallest number of sellers that together account for at least 50% of total product revenue (sum of item prices over all order items), taking the highest-revenue sellers first?
+  sql: |
+    WITH s AS (SELECT seller_id, SUM(price) AS rev FROM order_items GROUP BY seller_id),
+    c AS (SELECT rev, SUM(rev) OVER (ORDER BY rev DESC ROWS UNBOUNDED PRECEDING) AS cum,
+                 SUM(rev) OVER () AS total FROM s)
+    SELECT COUNT(*) + 1 FROM c WHERE cum < 0.5 * total
+- id: h25
+  tier: hard
+  question: For each customer state, what is the share of that state's valid orders that were placed in 2018? Show only states with at least 5000 valid orders.
+  sql: |
+    SELECT customer_state,
+           AVG(CASE WHEN EXTRACT(year FROM purchase_date) = 2018 THEN 1.0 ELSE 0.0 END) AS share_2018
+    FROM fct_orders WHERE is_valid_purchase GROUP BY customer_state HAVING COUNT(*) >= 5000

@@ -1,0 +1,12 @@
+duckdb>=1.1
+sqlglot>=30
+pyyaml>=6
+scikit-learn>=1.5
+requests>=2.32
+matplotlib>=3.9
+pandas>=2.2
+mcp>=2.0          # MCP Python SDK v2 (MCPServer)
+streamlit>=1.40   # demo app only
+pytest>=8
+# optional, only for the Claude backend:
+# anthropic

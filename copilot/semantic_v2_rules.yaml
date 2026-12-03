@@ -1,0 +1,11 @@
+# v2 business rules, added after error analysis of the v1 benchmark run (see README, "Iteration").
+# Each rule encodes a general analytics convention, not a specific benchmark answer.
+# They are evaluated on a held-out question set written before these rules existed.
+business_rules:
+  - "Item counts ('items sold', 'number of items') = COUNT(*) of order_items rows. Never SUM(price) for a count."
+  - "Only filter on fct_orders.in_window if the question mentions the analysis window."
+  - "When a question names specific values (states, payment types, categories, ...), filter to exactly those values and return one row per value, unless it asks for one combined figure."
+  - "Period-over-period changes and moving averages: compute the window function over the full monthly (or yearly) series first, then restrict to the requested period (e.g. with QUALIFY), so the first period in range is compared with the one before it."
+  - "To count groups that satisfy a HAVING condition, aggregate in a subquery and COUNT(*) its rows in the outer query."
+  - "Fractions of entities (e.g. share of orders with more than one payment record) need one row per entity first (GROUP BY the entity), then AVG(CASE ...) over those rows."
+  - "'Month' or 'monthly' means fct_orders.purchase_month (or int_customer_first_order.cohort_month for first orders), never a raw timestamp."

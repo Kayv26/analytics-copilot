@@ -1,0 +1,213 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "n_questions": 24,
+  "configs": {
+    "raw": {
+      "accuracy": 0.625,
+      "ci95": [
+        0.4583333333333333,
+        0.8333333333333334
+      ],
+      "by_tier": {
+        "easy": {
+          "n": 6,
+          "accuracy": 1.0
+        },
+        "medium": {
+          "n": 9,
+          "accuracy": 0.5555555555555556
+        },
+        "hard": {
+          "n": 9,
+          "accuracy": 0.4444444444444444
+        }
+      },
+      "repaired": 0,
+      "median_seconds": 3.94,
+      "avg_output_tokens": 85.45833333333333,
+      "failures": {
+        "wrong_values": 4,
+        "wrong_row_count": 3,
+        "sql_error": 2
+      }
+    },
+    "semantic": {
+      "accuracy": 0.625,
+      "ci95": [
+        0.4166666666666667,
+        0.8333333333333334
+      ],
+      "by_tier": {
+        "easy": {
+          "n": 6,
+          "accuracy": 1.0
+        },
+        "medium": {
+          "n": 9,
+          "accuracy": 0.6666666666666666
+        },
+        "hard": {
+          "n": 9,
+          "accuracy": 0.3333333333333333
+        }
+      },
+      "repaired": 0,
+      "median_seconds": 3.87,
+      "avg_output_tokens": 83.875,
+      "failures": {
+        "wrong_values": 6,
+        "sql_error": 2,
+        "wrong_row_count": 1
+      }
+    },
+    "fewshot": {
+      "accuracy": 0.75,
+      "ci95": [
+        0.5833333333333334,
+        0.9166666666666666
+      ],
+      "by_tier": {
+        "easy": {
+          "n": 6,
+          "accuracy": 1.0
+        },
+        "medium": {
+          "n": 9,
+          "accuracy": 0.7777777777777778
+        },
+        "hard": {
+          "n": 9,
+          "accuracy": 0.5555555555555556
+        }
+      },
+      "repaired": 0,
+      "median_seconds": 3.69,
+      "avg_output_tokens": 63.583333333333336,
+      "failures": {
+        "wrong_row_count": 4,
+        "wrong_values": 2
+      }
+    },
+    "full": {
+      "accuracy": 0.75,
+      "ci95": [
+        0.5833333333333334,
+        0.9166666666666666
+      ],
+      "by_tier": {
+        "easy": {
+          "n": 6,
+          "accuracy": 1.0
+        },
+        "medium": {
+          "n": 9,
+          "accuracy": 0.7777777777777778
+        },
+        "hard": {
+          "n": 9,
+          "accuracy": 0.5555555555555556
+        }
+      },
+      "repaired": 0,
+      "median_seconds": 4.13,
+      "avg_output_tokens": 63.583333333333336,
+      "failures": {
+        "wrong_row_count": 4,
+        "wrong_values": 2
+      }
+    },
+    "rules_v2": {
+      "accuracy": 0.75,
+      "ci95": [
+        0.5833333333333334,
+        0.9166666666666666
+      ],
+      "by_tier": {
+        "easy": {
+          "n": 6,
+          "accuracy": 1.0
+        },
+        "medium": {
+          "n": 9,
+          "accuracy": 0.7777777777777778
+        },
+        "hard": {
+          "n": 9,
+          "accuracy": 0.5555555555555556
+        }
+      },
+      "repaired": 1,
+      "median_seconds": 3.79,
+      "avg_output_tokens": 80.25,
+      "failures": {
+        "wrong_values": 4,
+        "wrong_row_count": 2
+      }
+    },
+    "v2": {
+      "accuracy": 0.75,
+      "ci95": [
+        0.5833333333333334,
+        0.9166666666666666
+      ],
+      "by_tier": {
+        "easy": {
+          "n": 6,
+          "accuracy": 1.0
+        },
+        "medium": {
+          "n": 9,
+          "accuracy": 0.7777777777777778
+        },
+        "hard": {
+          "n": 9,
+          "accuracy": 0.5555555555555556
+        }
+      },
+      "repaired": 1,
+      "median_seconds": 6.29,
+      "avg_output_tokens": 82.25,
+      "failures": {
+        "wrong_values": 4,
+        "wrong_row_count": 2
+      }
+    }
+  },
+  "tests": [
+    {
+      "from": "raw",
+      "to": "semantic",
+      "fixed": 1,
+      "broke": 1,
+      "p_value": 1.0
+    },
+    {
+      "from": "semantic",
+      "to": "fewshot",
+      "fixed": 4,
+      "broke": 1,
+      "p_value": 0.375
+    },
+    {
+      "from": "fewshot",
+      "to": "full",
+      "fixed": 0,
+      "broke": 0,
+      "p_value": 1.0
+    },
+    {
+      "from": "full",
+      "to": "rules_v2",
+      "fixed": 0,
+      "broke": 0,
+      "p_value": 1.0
+    },
+    {
+      "from": "rules_v2",
+      "to": "v2",
+      "fixed": 0,
+      "broke": 0,
+      "p_value": 1.0
+    }
+  ]
+}
